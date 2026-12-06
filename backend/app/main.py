@@ -6,7 +6,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
 
-from app.api import auth, autopilot, backtest, crude_oil, intelligence, markets, options, paper_trading
+from app.api import auth, autopilot, backtest, crude_oil, intelligence, markets, options, paper_trading, quantos_v2
 from app.core.config import settings
 from app.core.database import AsyncSessionLocal, init_db
 from app.services.autopilot_engine import autopilot_scheduler_loop
@@ -52,6 +52,7 @@ app.include_router(backtest.router)
 app.include_router(intelligence.router)
 app.include_router(paper_trading.router)
 app.include_router(autopilot.router)
+app.include_router(quantos_v2.router)
 
 
 @app.get("/api/health")

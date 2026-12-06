@@ -11,6 +11,7 @@ import {
   Settings,
   Bot,
   Radar,
+  Layers,
   Menu,
   X,
   LogIn,
@@ -30,12 +31,14 @@ import { ClimatePage } from './pages/ClimatePage';
 import { PaperTradingPage } from './pages/PaperTradingPage';
 import { AutopilotPage } from './pages/AutopilotPage';
 import { GodsEyePage } from './pages/GodsEyePage';
+import { QuantOSPlanPage } from './pages/QuantOSPlanPage';
 import { SettingsPage } from './pages/SettingsPage';
 
 const NAV_ITEMS = [
   { id: 'overview', label: 'Overview', icon: LayoutDashboard },
   { id: 'autopilot', label: 'AI Autopilot', icon: Bot },
   { id: 'godseye', label: "God's Eye OSINT", icon: Radar },
+  { id: 'quantos', label: 'MCX & Chronos Plan', icon: Layers },
   { id: 'markets', label: 'Markets', icon: CandlestickChart },
   { id: 'crude', label: 'Crude Oil', icon: Flame },
   { id: 'options', label: 'Options', icon: Calculator },
@@ -179,6 +182,7 @@ export function App() {
           {activeTab === 'overview' && <OverviewPage onSelectInstrument={handleSelectInstrument} onNavigate={setActiveTab} />}
           {activeTab === 'autopilot' && <AutopilotPage user={user} onRequireAuth={() => setShowAuth(true)} />}
           {activeTab === 'godseye' && <GodsEyePage />}
+          {activeTab === 'quantos' && <QuantOSPlanPage />}
           {activeTab === 'markets' && <MarketsPage selectedSymbol={selectedSymbol} onSelectSymbol={setSelectedSymbol} />}
           {activeTab === 'crude' && <CrudeOilPage />}
           {activeTab === 'options' && <OptionsPage />}

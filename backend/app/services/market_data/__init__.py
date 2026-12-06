@@ -1,9 +1,9 @@
-"""Market Data Service: yfinance, Stooq fallback, Parquet caching, DuckDB queries, CSV import.
-Never fabricates fake live prices. Clearly labels freshness and source.
+"""Market Data Service package: yfinance, Stooq fallback, Parquet caching, DuckDB queries, CSV import,
+plus provider-neutral MCX adapters, data-quality gates, and source router.
 """
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, Optional
 import io
 import duckdb
 import httpx
@@ -32,7 +32,6 @@ def load_ohlcv_parquet(symbol: str, interval: str) -> pd.DataFrame:
     if not path.exists():
         return pd.DataFrame()
     try:
-        # Query via DuckDB for fast analytical reads over Parquet
         con = duckdb.connect()
         df = con.execute(f"SELECT * FROM read_parquet('{path.as_posix()}') ORDER BY timestamp ASC").df()
         con.close()
@@ -41,7 +40,7 @@ def load_ohlcv_parquet(symbol: str, interval: str) -> pd.DataFrame:
         return pd.read_parquet(path)
 
 
-def _normalize_yf_df(df: pd.DataFrame, source: str, unit: str = "") -> pd.DataFrame:
+def _normalize_yf_df(df: pd.DataFrame, source: str) -> pd.DataFrame:
     if df is None or df.empty:
         return pd.DataFrame()
     df = df.copy()
@@ -97,7 +96,7 @@ def fetch_ohlcv(
                     wti_norm[col] = (wti_norm[col] * wti_norm["fx"]).round(2)
                 df = wti_norm.drop(columns=["fx"])
                 source = "derived_wti_usdinr"
-                note = "Derived INR/bbl proxy (WTI CL=F × USD/INR). Verify exact MCX contract quotes before trading."
+                note = "Indicative INR/bbl proxy (WTI CL=F × USD/INR) — NOT an executable MCX quote."
             else:
                 df = pd.DataFrame()
         else:
@@ -129,7 +128,6 @@ def fetch_ohlcv(
     except Exception as exc:
         provider_registry.record_failure("yfinance", str(exc))
 
-    # Fallback 1: Stooq for daily data
     if interval == "1d" and not is_mcx_crude:
         stooq_sym = yahoo_symbol.lower()
         if not stooq_sym.endswith(".us") and "=" not in stooq_sym and "." not in stooq_sym and not stooq_sym.startswith("^"):
@@ -169,7 +167,6 @@ def fetch_ohlcv(
         except Exception as exc:
             provider_registry.record_failure("stooq", str(exc))
 
-    # Fallback 2: Local Parquet cache (marked STALE)
     cached = load_ohlcv_parquet(symbol, interval)
     if not cached.empty:
         records = cached.to_dict(orient="records")
@@ -191,7 +188,6 @@ def fetch_ohlcv(
             "candles": records,
         }
 
-    # Honest Unavailable Response
     return {
         "symbol": symbol,
         "interval": interval,
