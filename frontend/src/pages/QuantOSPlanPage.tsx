@@ -13,18 +13,25 @@ export const QuantOSPlanPage: React.FC = () => {
   const [optType, setOptType] = useState<'CE' | 'PE'>('CE');
   const [strikeInput, setStrikeInput] = useState('');
   const [dteInput, setDteInput] = useState('14');
+  const [marketLtpInput, setMarketLtpInput] = useState('');
+  const [actualFutInput, setActualFutInput] = useState('');
+  const [mcxChain, setMcxChain] = useState<any>(null);
+  const [chainFile, setChainFile] = useState<File | null>(null);
+  const [chainMsg, setChainMsg] = useState('');
 
   const loadAll = async () => {
-    const [g, r, c, b] = await Promise.all([
+    const [g, r, c, b, ch] = await Promise.all([
       apiFetch('/quantos/release-gates'),
       apiFetch('/quantos/router/status'),
       apiFetch('/quantos/mcx/contracts'),
       apiFetch('/quantos/broker/status'),
+      apiFetch('/quantos/mcx/option-chain'),
     ]);
     setGates(g);
     setRouterState(r);
     setContracts(c.contracts || []);
     setBroker(b);
+    setMcxChain(ch);
   };
 
   useEffect(() => {
@@ -54,11 +61,30 @@ export const QuantOSPlanPage: React.FC = () => {
           option_type: optType,
           strike: strikeInput ? parseFloat(strikeInput) : null,
           days_to_expiry: parseFloat(dteInput) || 14,
+          market_option_price: marketLtpInput ? parseFloat(marketLtpInput) : null,
+          actual_futures_price: actualFutInput ? parseFloat(actualFutInput) : null,
         }),
       });
       setForecast(res);
     } finally {
       setLoadingFc(false);
+    }
+  };
+
+  const uploadMcxChain = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!chainFile) return;
+    const fd = new FormData();
+    fd.append('file', chainFile);
+    try {
+      const res = await apiFetch(
+        `/quantos/mcx/option-chain-import?underlying_price=${actualFutInput || 7730}&days_to_expiry=${dteInput || 14}`,
+        { method: 'POST', body: fd }
+      );
+      setChainMsg(`Imported ${res.rows_imported} strikes from ${res.source}`);
+      loadAll();
+    } catch (err: any) {
+      setChainMsg(err.message);
     }
   };
 
@@ -181,7 +207,23 @@ export const QuantOSPlanPage: React.FC = () => {
               placeholder="DTE"
               value={dteInput}
               onChange={(e) => setDteInput(e.target.value)}
-              className="w-20 px-2.5 py-2 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-700 text-xs"
+              className="w-16 px-2.5 py-2 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-700 text-xs"
+            />
+            <input
+              type="number"
+              placeholder="Mkt LTP (₹)"
+              value={marketLtpInput}
+              onChange={(e) => setMarketLtpInput(e.target.value)}
+              className="w-28 px-2.5 py-2 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-700 text-xs"
+              title="Enter actual MCX Option LTP (e.g. 220) to auto-solve Market IV"
+            />
+            <input
+              type="number"
+              placeholder="MCX Fut (₹)"
+              value={actualFutInput}
+              onChange={(e) => setActualFutInput(e.target.value)}
+              className="w-28 px-2.5 py-2 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-700 text-xs"
+              title="Optional actual MCX Futures price"
             />
             <button onClick={runShadowForecast} disabled={loadingFc} className="px-4 py-2 rounded-lg bg-purple-600 hover:bg-purple-500 text-white text-xs font-semibold">
               {loadingFc ? 'Running...' : 'Run MCX Option Forecast'}
@@ -238,6 +280,59 @@ export const QuantOSPlanPage: React.FC = () => {
                 <div className="font-mono font-bold">{forecast.features.uncertainty_width_pct}%</div>
               </div>
             </div>
+          </div>
+        )}
+      </div>
+
+      {/* MCX Option Chain CSV Importer & Viewer */}
+      <div className="p-5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="text-base font-bold">MCX Option Chain (CSV Import + Black-76 IV Solver)</h2>
+            <p className="text-xs text-slate-500">
+              MCX has no free unauthenticated live option-chain API. Export Option Chain CSV from mcxindia.com or your broker to solve live IV &amp; Greeks.
+            </p>
+          </div>
+          <form onSubmit={uploadMcxChain} className="flex flex-wrap items-center gap-2">
+            <input type="file" accept=".csv" onChange={(e) => setChainFile(e.target.files?.[0] || null)} className="text-xs" />
+            <button type="submit" className="px-3 py-1.5 rounded-lg bg-sky-600 text-white text-xs font-semibold">
+              Import MCX Chain CSV
+            </button>
+          </form>
+        </div>
+        {chainMsg && <p className="text-xs text-emerald-400">{chainMsg}</p>}
+        {mcxChain?.available ? (
+          <div className="overflow-x-auto max-h-64">
+            <table className="w-full text-xs">
+              <thead>
+                <tr className="border-b border-slate-800 text-slate-500 text-left">
+                  <th className="py-1.5">CE OI</th>
+                  <th className="py-1.5">CE IV</th>
+                  <th className="py-1.5">CE LTP</th>
+                  <th className="py-1.5">Strike</th>
+                  <th className="py-1.5">PE LTP</th>
+                  <th className="py-1.5">PE IV</th>
+                  <th className="py-1.5">PE OI</th>
+                </tr>
+              </thead>
+              <tbody>
+                {mcxChain.rows.map((r: any) => (
+                  <tr key={r.strike} className="border-b border-slate-800/40">
+                    <td className="py-1.5 font-mono">{r.ce_oi}</td>
+                    <td className="py-1.5 font-mono text-sky-400">{r.ce_iv_pct ? `${r.ce_iv_pct}%` : '—'}</td>
+                    <td className="py-1.5 font-mono font-semibold">{r.ce_ltp ?? '—'}</td>
+                    <td className="py-1.5 font-mono font-bold text-amber-400">{r.strike}</td>
+                    <td className="py-1.5 font-mono font-semibold">{r.pe_ltp ?? '—'}</td>
+                    <td className="py-1.5 font-mono text-sky-400">{r.pe_iv_pct ? `${r.pe_iv_pct}%` : '—'}</td>
+                    <td className="py-1.5 font-mono">{r.pe_oi}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <div className="text-xs text-slate-500">
+            Tip: To calibrate Chronos right now without a CSV, just type <strong>220</strong> into <strong>Mkt LTP (₹)</strong> above and click <strong>Run MCX Option Forecast</strong>.
           </div>
         )}
       </div>

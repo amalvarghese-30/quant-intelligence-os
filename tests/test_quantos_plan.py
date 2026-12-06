@@ -145,8 +145,14 @@ def test_quantos_v2_api_endpoints():
         assert r.status_code == 200
         assert r.json()["state"] in ("PRIMARY_ACTIVE", "FALLBACK_ACTIVE", "HOLD")
 
-        fc = client.post("/api/quantos/forecast/shadow", json={"symbol": "MCX_CRUDE_OPTION", "option_type": "CE", "days_to_expiry": 14})
+        fc = client.post("/api/quantos/forecast/shadow", json={"symbol": "MCX_CRUDE_OPTION", "option_type": "CE", "strike": 7750, "days_to_expiry": 14, "market_option_price": 220, "actual_futures_price": 7730})
         assert fc.status_code == 200
         data = fc.json()
         assert data["option_forecast"] is not None
+        assert abs(data["option_forecast"]["current_option_price_inr"] - 220.0) < 1.0
         assert data["option_forecast"]["option_q10_inr"] <= data["option_forecast"]["option_q50_inr"] <= data["option_forecast"]["option_q90_inr"]
+
+        csv_chain = b"strike,ce_ltp,pe_ltp,ce_oi,pe_oi\n7700,250,195,1200,900\n7750,220,215,1500,1100\n"
+        imp = client.post("/api/quantos/mcx/option-chain-import?underlying_price=7730&days_to_expiry=14", files={"file": ("mcx_chain.csv", csv_chain, "text/csv")})
+        assert imp.status_code == 200
+        assert imp.json()["rows_imported"] == 2
