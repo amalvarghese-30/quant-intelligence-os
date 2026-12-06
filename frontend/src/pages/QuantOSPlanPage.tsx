@@ -10,6 +10,9 @@ export const QuantOSPlanPage: React.FC = () => {
   const [forecast, setForecast] = useState<any>(null);
   const [evalRes, setEvalRes] = useState<any>(null);
   const [loadingFc, setLoadingFc] = useState(false);
+  const [optType, setOptType] = useState<'CE' | 'PE'>('CE');
+  const [strikeInput, setStrikeInput] = useState('');
+  const [dteInput, setDteInput] = useState('14');
 
   const loadAll = async () => {
     const [g, r, c, b] = await Promise.all([
@@ -44,7 +47,14 @@ export const QuantOSPlanPage: React.FC = () => {
     try {
       const res = await apiFetch('/quantos/forecast/shadow', {
         method: 'POST',
-        body: JSON.stringify({ symbol: 'WTI', horizon: 6, bar_interval: '5m' }),
+        body: JSON.stringify({
+          symbol: 'MCX_CRUDE_OPTION',
+          horizon: 6,
+          bar_interval: '5m',
+          option_type: optType,
+          strike: strikeInput ? parseFloat(strikeInput) : null,
+          days_to_expiry: parseFloat(dteInput) || 14,
+        }),
       });
       setForecast(res);
     } finally {
@@ -140,37 +150,93 @@ export const QuantOSPlanPage: React.FC = () => {
       </div>
 
       {/* Amazon Chronos Shadow Forecasting */}
-      <div className="p-5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-3">
-        <div className="flex items-center justify-between">
+      <div className="p-5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="text-base font-bold flex items-center gap-2">
-              <Cpu className="w-4 h-4 text-purple-400" /> Amazon Chronos-T5-Tiny Shadow Benchmark
+              <Cpu className="w-4 h-4 text-purple-400" /> Amazon Chronos-T5-Tiny — MCX Crude Option Price Forecast
             </h2>
-            <p className="text-xs text-slate-500">Probabilistic quantiles (q10 / q50 / q90) used as features only — never standalone BUY/SELL commands.</p>
+            <p className="text-xs text-slate-500">
+              Computes MCX Futures quantiles (q10 / q50 / q90) with Chronos and maps them to Black-76 MCX Option premiums (CE/PE, INR).
+            </p>
           </div>
-          <button onClick={runShadowForecast} disabled={loadingFc} className="px-4 py-2 rounded-lg bg-purple-600 text-white text-xs font-semibold">
-            {loadingFc ? 'Running...' : 'Run Shadow Forecast'}
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <select
+              value={optType}
+              onChange={(e) => setOptType(e.target.value as 'CE' | 'PE')}
+              className="px-2.5 py-2 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-700 text-xs font-semibold"
+            >
+              <option value="CE">Call (CE)</option>
+              <option value="PE">Put (PE)</option>
+            </select>
+            <input
+              type="number"
+              placeholder="Strike (Auto ATM)"
+              value={strikeInput}
+              onChange={(e) => setStrikeInput(e.target.value)}
+              className="w-32 px-2.5 py-2 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-700 text-xs"
+            />
+            <input
+              type="number"
+              placeholder="DTE"
+              value={dteInput}
+              onChange={(e) => setDteInput(e.target.value)}
+              className="w-20 px-2.5 py-2 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-700 text-xs"
+            />
+            <button onClick={runShadowForecast} disabled={loadingFc} className="px-4 py-2 rounded-lg bg-purple-600 hover:bg-purple-500 text-white text-xs font-semibold">
+              {loadingFc ? 'Running...' : 'Run MCX Option Forecast'}
+            </button>
+          </div>
         </div>
         {forecast && (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
-            <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-800/60 min-w-0">
-              <div className="text-slate-500">Backend</div>
-              <div className="font-mono font-bold break-all">{forecast.forecast.backend}</div>
-            </div>
-            <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-800/60 min-w-0">
-              <div className="text-slate-500">q10 / q50 / q90 (Terminal)</div>
-              <div className="font-mono font-bold">
-                {forecast.features.q10_terminal} / {forecast.features.q50_terminal} / {forecast.features.q90_terminal}
+          <div className="space-y-3">
+            {forecast.option_forecast && (
+              <div className="p-3 rounded-lg bg-purple-500/10 border border-purple-500/30 text-xs space-y-2">
+                <div className="flex flex-wrap justify-between gap-2">
+                  <span className="font-bold text-purple-300">
+                    {forecast.option_forecast.contract} (DTE: {forecast.option_forecast.days_to_expiry}d, Vol: {forecast.option_forecast.volatility_pct}%)
+                  </span>
+                  <span className="text-amber-400 font-semibold">{forecast.option_forecast.pricing_model}</span>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div className="p-2.5 rounded bg-slate-900/70">
+                    <div className="text-slate-400">Current Est. Premium</div>
+                    <div className="font-mono font-bold text-base">₹{forecast.option_forecast.current_option_price_inr} / bbl</div>
+                  </div>
+                  <div className="p-2.5 rounded bg-slate-900/70">
+                    <div className="text-slate-400">Option Premium q10 / q50 / q90</div>
+                    <div className="font-mono font-bold text-base text-emerald-400">
+                      ₹{forecast.option_forecast.option_q10_inr} / ₹{forecast.option_forecast.option_q50_inr} / ₹{forecast.option_forecast.option_q90_inr}
+                    </div>
+                  </div>
+                  <div className="p-2.5 rounded bg-slate-900/70">
+                    <div className="text-slate-400">1 Lot (100 bbl) Value q10 / q50 / q90</div>
+                    <div className="font-mono font-bold text-sm">
+                      ₹{forecast.option_forecast.lot_value_q10_inr.toLocaleString()} / ₹{forecast.option_forecast.lot_value_q50_inr.toLocaleString()} / ₹{forecast.option_forecast.lot_value_q90_inr.toLocaleString()}
+                    </div>
+                  </div>
+                </div>
               </div>
-            </div>
-            <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-800/60 min-w-0">
-              <div className="text-slate-500">Expected Return (Shadow)</div>
-              <div className="font-mono font-bold">{forecast.features.expected_return_pct}%</div>
-            </div>
-            <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-800/60 min-w-0">
-              <div className="text-slate-500">Uncertainty Width</div>
-              <div className="font-mono font-bold">{forecast.features.uncertainty_width_pct}%</div>
+            )}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+              <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-800/60 min-w-0">
+                <div className="text-slate-500">Backend</div>
+                <div className="font-mono font-bold break-all">{forecast.forecast.backend}</div>
+              </div>
+              <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-800/60 min-w-0">
+                <div className="text-slate-500">MCX Futures q10 / q50 / q90 (₹/bbl)</div>
+                <div className="font-mono font-bold">
+                  ₹{forecast.features.q10_terminal} / ₹{forecast.features.q50_terminal} / ₹{forecast.features.q90_terminal}
+                </div>
+              </div>
+              <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-800/60 min-w-0">
+                <div className="text-slate-500">Expected Return (Shadow)</div>
+                <div className="font-mono font-bold">{forecast.features.expected_return_pct}%</div>
+              </div>
+              <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-800/60 min-w-0">
+                <div className="text-slate-500">Uncertainty Width</div>
+                <div className="font-mono font-bold">{forecast.features.uncertainty_width_pct}%</div>
+              </div>
             </div>
           </div>
         )}

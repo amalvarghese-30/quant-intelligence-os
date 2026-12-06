@@ -144,3 +144,9 @@ def test_quantos_v2_api_endpoints():
         r = client.post("/api/quantos/router/evaluate?symbol=CRUDEOIL&exchange=MCX&interval=5m")
         assert r.status_code == 200
         assert r.json()["state"] in ("PRIMARY_ACTIVE", "FALLBACK_ACTIVE", "HOLD")
+
+        fc = client.post("/api/quantos/forecast/shadow", json={"symbol": "MCX_CRUDE_OPTION", "option_type": "CE", "days_to_expiry": 14})
+        assert fc.status_code == 200
+        data = fc.json()
+        assert data["option_forecast"] is not None
+        assert data["option_forecast"]["option_q10_inr"] <= data["option_forecast"]["option_q50_inr"] <= data["option_forecast"]["option_q90_inr"]
