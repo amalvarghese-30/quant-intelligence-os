@@ -46,8 +46,20 @@ const NAV_ITEMS = [
   { id: 'settings', label: 'Settings', icon: Settings },
 ];
 
+const VALID_TABS = new Set(NAV_ITEMS.map((n) => n.id));
+
+function getInitialTab(): string {
+  const params = new URLSearchParams(window.location.search);
+  const qTab = params.get('tab');
+  if (qTab && VALID_TABS.has(qTab)) return qTab;
+  const path = window.location.pathname.replace(/^\/+|\/+$/g, '').toLowerCase();
+  if (path === 'gods-eye' || path === 'godseye') return 'godseye';
+  if (VALID_TABS.has(path)) return path;
+  return 'overview';
+}
+
 export function App() {
-  const [activeTab, setActiveTab] = useState('overview');
+  const [activeTab, setActiveTab] = useState(getInitialTab);
   const [selectedSymbol, setSelectedSymbol] = useState('WTI');
   const [theme, setTheme] = useState<'dark' | 'light'>('dark');
   const [uiMode, setUiMode] = useState<'beginner' | 'advanced'>('beginner');
