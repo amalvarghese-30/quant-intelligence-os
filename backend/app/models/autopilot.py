@@ -25,6 +25,7 @@ class AutopilotConfig(Base):
     use_ollama: Mapped[bool] = mapped_column(Boolean, default=True)
     use_gods_eye: Mapped[bool] = mapped_column(Boolean, default=True)
     use_patterns: Mapped[bool] = mapped_column(Boolean, default=True)
+    use_chronos: Mapped[bool] = mapped_column(Boolean, default=True)
     auto_manage_exits: Mapped[bool] = mapped_column(Boolean, default=True)
     last_run_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)

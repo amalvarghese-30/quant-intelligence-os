@@ -76,6 +76,7 @@ export const AutopilotPage: React.FC<AutopilotPageProps> = ({ user, onRequireAut
           use_ollama: nextCfg.use_ollama,
           use_gods_eye: nextCfg.use_gods_eye,
           use_patterns: nextCfg.use_patterns,
+          use_chronos: nextCfg.use_chronos ?? true,
           auto_manage_exits: nextCfg.auto_manage_exits,
         }),
       });
@@ -225,6 +226,7 @@ export const AutopilotPage: React.FC<AutopilotPageProps> = ({ user, onRequireAut
           <div className="flex flex-wrap items-center justify-between gap-4 pt-2 border-t border-slate-200 dark:border-slate-800 text-xs">
             <div className="flex flex-wrap gap-4">
               {[
+                ['use_chronos', 'Amazon Chronos Quantiles'],
                 ['use_patterns', 'Candlestick Patterns'],
                 ['use_gods_eye', "God's Eye OSINT"],
                 ['use_ollama', 'Local Ollama Validation'],
@@ -290,6 +292,14 @@ export const AutopilotPage: React.FC<AutopilotPageProps> = ({ user, onRequireAut
                     {d.executed && ` • Qty: ${d.quantity} (Order #${d.order_id})`}
                   </div>
                 </div>
+
+                {d.signals?.chronos?.q50_terminal && (
+                  <div className="flex flex-wrap gap-1.5">
+                    <span className="px-2 py-0.5 rounded-full text-[10px] bg-purple-500/15 text-purple-300 border border-purple-500/30">
+                      Chronos q10/q50/q90: {d.signals.chronos.q10_terminal} / {d.signals.chronos.q50_terminal} / {d.signals.chronos.q90_terminal} (score {d.signals.chronos_score >= 0 ? '+' : ''}{d.signals.chronos_score})
+                    </span>
+                  </div>
+                )}
 
                 {d.patterns?.length > 0 && (
                   <div className="flex flex-wrap gap-1.5">

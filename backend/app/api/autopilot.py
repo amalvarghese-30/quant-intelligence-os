@@ -25,6 +25,7 @@ class AutopilotConfigUpdate(BaseModel):
     use_ollama: bool = True
     use_gods_eye: bool = True
     use_patterns: bool = True
+    use_chronos: bool = True
     auto_manage_exits: bool = True
 
 
@@ -71,6 +72,7 @@ async def get_autopilot_config(
         "use_ollama": cfg.use_ollama,
         "use_gods_eye": cfg.use_gods_eye,
         "use_patterns": cfg.use_patterns,
+        "use_chronos": getattr(cfg, "use_chronos", True),
         "auto_manage_exits": cfg.auto_manage_exits,
         "last_run_at": cfg.last_run_at.isoformat() if cfg.last_run_at else None,
     }

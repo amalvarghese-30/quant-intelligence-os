@@ -21,6 +21,8 @@ from app.models.autopilot import AutopilotConfig, AutopilotDecision
 from app.models.instrument import Instrument
 from app.models.paper_trading import PaperPosition, VirtualAccount
 from app.services.ai_research_service import check_ollama_status
+from app.services.forecasting.chronos_service import chronos_service
+from app.services.forecasting.feature_builder import build_forecast_features
 from app.services.gods_eye_service import get_gods_eye_snapshot
 from app.services.intelligence_service import fetch_news
 from app.services.market_data import fetch_ohlcv
@@ -81,6 +83,7 @@ def evaluate_symbol_signals(
     use_patterns: bool = True,
     use_gods_eye: bool = True,
     use_ollama: bool = True,
+    use_chronos: bool = True,
 ) -> Dict[str, Any]:
     """Compute multi-factor trading decision for a single instrument."""
     mkt = fetch_ohlcv(symbol, yahoo_symbol, period="3mo", interval="1d", is_mcx_crude=is_mcx_crude)
@@ -154,7 +157,24 @@ def evaluate_symbol_signals(
         else:
             osint_score = round(-0.15 * max_risk, 3)  # Risk-off headwind for equities
 
-    composite = max(-1.0, min(1.0, tech_score + pattern_score + news_score + osint_score))
+    # 5. Amazon Chronos Probabilistic Features (feature only, not standalone BUY/SELL)
+    chronos_score = 0.0
+    chronos_feats: Dict[str, Any] = {}
+    if use_chronos and len(candles) >= 20:
+        try:
+            closes_hist = [float(c["close"]) for c in candles]
+            fc = chronos_service.forecast_quantiles(closes_hist, horizon=6, bar_interval="1d")
+            chronos_feats = build_forecast_features(fc)
+            exp_ret = float(chronos_feats.get("expected_return_pct", 0.0))
+            unc_w = float(chronos_feats.get("uncertainty_width_pct", 10.0))
+            # Scale contribution by expected return, dampened when uncertainty band is very wide
+            damp = max(0.3, min(1.0, 15.0 / max(unc_w, 1.0)))
+            chronos_score = max(-0.25, min(0.25, (exp_ret / 5.0) * 0.25 * damp))
+            chronos_feats["backend"] = fc.get("backend")
+        except Exception:
+            chronos_feats = {}
+
+    composite = max(-1.0, min(1.0, tech_score + pattern_score + news_score + osint_score + chronos_score))
     confidence = round(min(0.95, abs(composite) + (0.10 if adx >= 22 else 0.0)), 3)
 
     if composite >= 0.25:
@@ -172,8 +192,12 @@ def evaluate_symbol_signals(
 
     reasoning_parts = [
         f"Regime={tech['regime']} (ADX={adx:.1f}, RSI={rsi:.1f}, MACD={'Bull' if macd > macd_sig else 'Bear'}).",
-        f"Scores -> Tech:{tech_score:+.2f}, Patterns:{pattern_score:+.2f}, News:{news_score:+.2f}, God'sEye:{osint_score:+.2f}.",
+        f"Scores -> Tech:{tech_score:+.2f}, Patterns:{pattern_score:+.2f}, News:{news_score:+.2f}, God'sEye:{osint_score:+.2f}, Chronos:{chronos_score:+.2f}.",
     ]
+    if chronos_feats:
+        reasoning_parts.append(
+            f"Chronos ({chronos_feats.get('backend')}): q10={chronos_feats.get('q10_terminal')}, q50={chronos_feats.get('q50_terminal')}, q90={chronos_feats.get('q90_terminal')} (exp={chronos_feats.get('expected_return_pct')}%)."
+        )
     if patterns:
         reasoning_parts.append("Patterns: " + ", ".join(p["pattern"] for p in patterns) + ".")
     if geo_alerts:
@@ -213,6 +237,8 @@ def evaluate_symbol_signals(
             "pattern_score": round(pattern_score, 3),
             "news_score": round(news_score, 3),
             "osint_score": round(osint_score, 3),
+            "chronos_score": round(chronos_score, 3),
+            "chronos": chronos_feats,
             "regime": tech["regime"],
             "rsi14": rsi,
             "adx14": adx,
@@ -298,6 +324,7 @@ async def run_autopilot_cycle(db: AsyncSession, account: VirtualAccount, config:
             use_patterns=config.use_patterns,
             use_gods_eye=config.use_gods_eye,
             use_ollama=config.use_ollama,
+            use_chronos=getattr(config, "use_chronos", True),
         )
 
         # Skip if already holding an open position in same symbol
