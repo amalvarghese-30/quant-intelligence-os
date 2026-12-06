@@ -134,22 +134,22 @@ export const QuantOSPlanPage: React.FC = () => {
           </button>
         </div>
         {forecast && (
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
-            <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-800/60">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+            <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-800/60 min-w-0">
               <div className="text-slate-500">Backend</div>
-              <div className="font-mono font-bold">{forecast.forecast.backend}</div>
+              <div className="font-mono font-bold break-all">{forecast.forecast.backend}</div>
             </div>
-            <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-800/60">
+            <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-800/60 min-w-0">
               <div className="text-slate-500">q10 / q50 / q90 (Terminal)</div>
               <div className="font-mono font-bold">
                 {forecast.features.q10_terminal} / {forecast.features.q50_terminal} / {forecast.features.q90_terminal}
               </div>
             </div>
-            <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-800/60">
+            <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-800/60 min-w-0">
               <div className="text-slate-500">Expected Return (Shadow)</div>
               <div className="font-mono font-bold">{forecast.features.expected_return_pct}%</div>
             </div>
-            <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-800/60">
+            <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-800/60 min-w-0">
               <div className="text-slate-500">Uncertainty Width</div>
               <div className="font-mono font-bold">{forecast.features.uncertainty_width_pct}%</div>
             </div>
@@ -169,7 +169,7 @@ export const QuantOSPlanPage: React.FC = () => {
                 <th className="py-2">Type</th>
                 <th className="py-2">Lot / Mult</th>
                 <th className="py-2">Tick (INR)</th>
-                <th className="py-2">Proxy Execution?</th>
+                <th className="py-2">Execution Pricing Rule</th>
               </tr>
             </thead>
             <tbody>
@@ -180,7 +180,9 @@ export const QuantOSPlanPage: React.FC = () => {
                   <td className="py-2">{c.instrument_type} {c.option_type}</td>
                   <td className="py-2 font-mono">{c.lot_size} / {c.multiplier}</td>
                   <td className="py-2 font-mono">₹{c.tick_value_inr}</td>
-                  <td className="py-2 text-rose-400 font-semibold">{c.allow_proxy_pricing_for_execution ? 'Allowed' : 'Blocked (Strict)'}</td>
+                  <td className="py-2 text-amber-400 font-medium">
+                    {c.allow_proxy_pricing_for_execution ? 'Proxy Allowed' : 'Authoritative Feed Only (Proxy Disabled)'}
+                  </td>
                 </tr>
               ))}
             </tbody>
