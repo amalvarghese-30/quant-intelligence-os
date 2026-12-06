@@ -14,7 +14,7 @@ from app.services.forecasting.feature_builder import build_forecast_features
 from app.services.market_data import fetch_ohlcv
 from app.services.market_data.source_router import source_router
 from app.services.mcx.contract_master import mcx_contract_master
-from app.services.release_gates import get_release_gates_status
+from app.services.release_gates import get_release_gates_status, run_all_release_gate_tests
 
 router = APIRouter(prefix="/api/quantos", tags=["quantos_v2"])
 
@@ -28,6 +28,11 @@ class ShadowForecastRequest(BaseModel):
 @router.get("/release-gates")
 async def release_gates():
     return get_release_gates_status()
+
+
+@router.post("/release-gates/run")
+async def run_release_gates():
+    return run_all_release_gate_tests()
 
 
 @router.get("/mcx/contracts")

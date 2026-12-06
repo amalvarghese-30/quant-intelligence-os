@@ -28,6 +28,11 @@ export const QuantOSPlanPage: React.FC = () => {
     loadAll().catch(() => {});
   }, []);
 
+  const testGates = async () => {
+    const res = await apiFetch('/quantos/release-gates/run', { method: 'POST' });
+    setGates(res);
+  };
+
   const testRouter = async () => {
     const res = await apiFetch('/quantos/router/evaluate?symbol=CRUDEOIL&exchange=MCX&interval=5m', { method: 'POST' });
     setEvalRes(res);
@@ -60,22 +65,36 @@ export const QuantOSPlanPage: React.FC = () => {
 
       {/* Release Gates */}
       <div className="p-5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-3">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-base font-bold flex items-center gap-2">
-            <ShieldCheck className="w-4 h-4 text-emerald-500" /> Release Gates (1–6)
+            <ShieldCheck className="w-4 h-4 text-emerald-500" /> Release Gates ({gates?.passed_count ?? 0}/{gates?.total_gates ?? 6} Passed)
           </h2>
-          <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-500/15 text-amber-400">
-            LIVE_TRADING_ENABLED={String(gates?.live_trading_enabled ?? false)}
-          </span>
+          <div className="flex items-center gap-2">
+            <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-500/15 text-amber-400">
+              LIVE_TRADING_ENABLED={String(gates?.live_trading_enabled ?? false)}
+            </span>
+            <button onClick={testGates} className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold">
+              Test All Gates
+            </button>
+          </div>
         </div>
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
           {(gates?.gates || []).map((g: any) => (
-            <div key={g.gate} className="p-3.5 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 text-xs space-y-1">
+            <div key={g.gate} className="p-3.5 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 text-xs space-y-1.5">
               <div className="flex justify-between font-bold">
                 <span>Gate {g.gate}: {g.name}</span>
-                <span className="text-sky-400">{g.status}</span>
+                <span className={g.passed ? 'text-emerald-400' : 'text-amber-400'}>{g.status}</span>
               </div>
               <p className="text-slate-400">{g.detail}</p>
+              {g.checks && (
+                <ul className="space-y-0.5 pt-1 border-t border-slate-700/50 text-[11px]">
+                  {g.checks.map((c: any, idx: number) => (
+                    <li key={idx} className={c.ok ? 'text-emerald-400' : 'text-slate-400'}>
+                      {c.ok ? '✓' : '○'} {c.check}
+                    </li>
+                  ))}
+                </ul>
+              )}
             </div>
           ))}
         </div>
