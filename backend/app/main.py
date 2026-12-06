@@ -1,13 +1,15 @@
 """Quant Intelligence OS — FastAPI Application Entrypoint."""
-from contextlib import asynccontextmanager
+import asyncio
+from contextlib import asynccontextmanager, suppress
 from datetime import datetime, timezone
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
 
-from app.api import auth, backtest, crude_oil, intelligence, markets, options, paper_trading
+from app.api import auth, autopilot, backtest, crude_oil, intelligence, markets, options, paper_trading
 from app.core.config import settings
 from app.core.database import AsyncSessionLocal, init_db
+from app.services.autopilot_engine import autopilot_scheduler_loop
 from app.services.instrument_service import seed_instruments
 from app.services.provider_registry import provider_registry
 
@@ -18,7 +20,13 @@ async def lifespan(app: FastAPI):
     await init_db()
     async with AsyncSessionLocal() as db:
         await seed_instruments(db)
-    yield
+    scheduler_task = asyncio.create_task(autopilot_scheduler_loop())
+    try:
+        yield
+    finally:
+        scheduler_task.cancel()
+        with suppress(asyncio.CancelledError):
+            await scheduler_task
 
 
 app = FastAPI(
@@ -43,6 +51,7 @@ app.include_router(options.router)
 app.include_router(backtest.router)
 app.include_router(intelligence.router)
 app.include_router(paper_trading.router)
+app.include_router(autopilot.router)
 
 
 @app.get("/api/health")

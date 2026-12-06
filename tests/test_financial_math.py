@@ -16,6 +16,7 @@ from app.services.options_engine import (
 from app.services.technicals import compute_indicators
 from app.services.backtest_engine import run_backtest
 from app.services.crude_oil_service import calculate_inventory_surprise, run_crude_scenario
+from app.services.autopilot_engine import detect_candlestick_patterns
 
 
 def test_black76_put_call_parity():
@@ -108,3 +109,17 @@ def test_crude_inventory_surprise_and_scenario():
     scen = run_crude_scenario(current_wti=70.0, current_usdinr=85.0, wti_shock_pct=10.0, usdinr_shock_pct=0.0, position_lots=1.0, contract_type="MCX_CRUDEOIL")
     # 70 * 85 = 5950 -> +10% = 6545 -> diff = 595 * 100 bbl = 59500 INR
     assert scen["estimated_pnl"] == 59500.0
+
+
+def test_candlestick_pattern_detection():
+    candles = [
+        {"open": 100.0, "high": 101.0, "low": 99.0, "close": 100.5}
+        for _ in range(22)
+    ]
+    # Prev bearish candle, current bullish engulfing + 20-bar breakout
+    candles[-2] = {"open": 101.0, "high": 101.2, "low": 99.5, "close": 99.8}
+    candles[-1] = {"open": 99.5, "high": 103.0, "low": 99.4, "close": 102.5}
+    patterns = detect_candlestick_patterns(candles)
+    names = [p["pattern"] for p in patterns]
+    assert "Bullish Engulfing" in names
+    assert "20-Bar Resistance Breakout" in names

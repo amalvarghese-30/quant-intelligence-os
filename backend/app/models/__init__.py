@@ -10,6 +10,7 @@ from app.models.paper_trading import (
     TradeJournalEntry,
     StrategyRun,
 )
+from app.models.autopilot import AutopilotConfig, AutopilotDecision
 
 __all__ = [
     "User",
@@ -26,4 +27,6 @@ __all__ = [
     "RiskConfig",
     "TradeJournalEntry",
     "StrategyRun",
+    "AutopilotConfig",
+    "AutopilotDecision",
 ]

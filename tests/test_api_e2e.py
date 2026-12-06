@@ -118,3 +118,39 @@ def test_csv_import_and_backtest(client):
     )
     assert imp.status_code == 200
     assert imp.json()["rows_imported"] == 45
+
+
+def test_autopilot_config_and_cycle(client):
+    login = client.post("/api/auth/login", json={"username_or_email": "quant_tester", "password": "StrongPassword123!"})
+    if login.status_code != 200:
+        login = client.post("/api/auth/register", json={
+            "email": "quant_tester@example.com",
+            "username": "quant_tester",
+            "password": "StrongPassword123!",
+            "preferred_currency": "INR",
+        })
+    headers = {"Authorization": f"Bearer {login.json()['access_token']}"}
+    acc_id = client.get("/api/paper/accounts", headers=headers).json()["accounts"][0]["id"]
+
+    # Configure autopilot to scan our CSV-imported bullish trend symbol
+    put_cfg = client.put(f"/api/autopilot/config/{acc_id}", json={
+        "enabled": True,
+        "interval_seconds": 300,
+        "watchlist_csv": "TEST_CSV",
+        "min_confidence": 0.40,
+        "risk_per_trade_pct": 1.5,
+        "use_ollama": False,
+        "use_gods_eye": False,
+        "use_patterns": True,
+        "auto_manage_exits": True,
+    }, headers=headers)
+    assert put_cfg.status_code == 200
+    assert put_cfg.json()["enabled"] is True
+
+    run_res = client.post(f"/api/autopilot/run/{acc_id}", headers=headers)
+    assert run_res.status_code == 200
+    assert run_res.json()["decisions_count"] == 1
+
+    dec_res = client.get(f"/api/autopilot/decisions/{acc_id}", headers=headers)
+    assert dec_res.status_code == 200
+    assert len(dec_res.json()["decisions"]) >= 1
