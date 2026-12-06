@@ -1,0 +1,31 @@
+# Environment & Secrets (NEVER commit)
+.env
+.env.local
+.env.production
+*.pem
+*.key
+
+# Python
+backend/venv/
+**/__pycache__/
+*.py[cod]
+.pytest_cache/
+.coverage
+
+# Node / Frontend
+frontend/node_modules/
+frontend/dist/
+npm-debug.log*
+
+# Local Data & Databases
+data/
+*.db
+*.sqlite
+*.sqlite3
+*.parquet
+
+# OS & IDE
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

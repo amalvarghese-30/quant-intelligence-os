@@ -1,0 +1,60 @@
+name: quant-intelligence-os
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: quant
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change_me_pg_password}
+      POSTGRES_DB: quant_os
+    volumes:
+      - quant_pgdata:/var/lib/postgresql/data
+    networks:
+      - quant_net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U quant -d quant_os"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.backend
+    restart: unless-stopped
+    env_file:
+      - ../.env
+    environment:
+      TRADING_MODE: paper
+      LIVE_TRADING_ENABLED: "false"
+      DATABASE_URL: postgresql+asyncpg://quant:${POSTGRES_PASSWORD:-change_me_pg_password}@postgres:5432/quant_os
+    ports:
+      - "127.0.0.1:4008:4008"
+    volumes:
+      - quant_data:/app/data
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - quant_net
+
+  frontend:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.frontend
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:3008:80"
+    depends_on:
+      - backend
+    networks:
+      - quant_net
+
+volumes:
+  quant_pgdata:
+  quant_data:
+
+networks:
+  quant_net:
+    driver: bridge
